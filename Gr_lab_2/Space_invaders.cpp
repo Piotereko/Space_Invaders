@@ -2,20 +2,26 @@
 #include <stdexcept>
 #include <dwmapi.h>
 
+#define ID_TIMER_ENEMY 1
+#define ID_TIMER_BULLET 2
+#define BULLET_SPEED 15
+
 std::wstring const invaders::s_class_name{ L"Space Invaders" };
 
 bool invaders::register_class()
 {
 	WNDCLASSEXW desc{};
-	if (GetClassInfoExW(m_instance, s_class_name.c_str(),
-		&desc) != 0) return true;
+	if (GetClassInfoExW(m_instance, s_class_name.c_str(),&desc) != 0) 
+		return true;
 	desc = { 
 			.cbSize = sizeof(WNDCLASSEXW),
 			.lpfnWndProc = window_proc_static,
 			.hInstance = m_instance,
-			.hCursor = LoadCursorW(nullptr, L"IDC_ARROW"),
+			.hCursor = LoadCursorW(nullptr, IDC_ARROW),
 			.hbrBackground = CreateSolidBrush(RGB(255,255,255)),
-			.lpszClassName = s_class_name.c_str() };
+			.lpszClassName = s_class_name.c_str() 
+	};
+
 	return RegisterClassExW(&desc) != 0;
 }
 
@@ -45,54 +51,106 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
 	case WM_CLOSE:
 		DestroyWindow(window);
 		return 0;
+
 	case WM_DESTROY:
 		if (window == m_main)
 			PostQuitMessage(EXIT_SUCCESS);
 		return 0;
+
 	case WM_ACTIVATE:
-		update_transparency();
+		if (LOWORD(wparam) == WA_INACTIVE)
+			SetLayeredWindowAttributes(window, 0, (BYTE)(255 * 0.4), LWA_ALPHA);
+		else
+			SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
 		return 0;
+
+	case WM_TIMER:
+		switch (wparam)
+		{
+		case ID_TIMER_ENEMY:
+			move_enemy();
+			break;
+		case WM_TIMER:
+			switch (wparam)
+			{
+				
+
+				case ID_TIMER_BULLET:
+				{
+					//HWND hBullet = (HWND)window;
+					RECT rc;
+					GetWindowRect(h_bullet, &rc);
+					MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+
+					if (rc.top <= 0)
+					{
+						KillTimer(h_bullet, ID_TIMER_BULLET);
+						DestroyWindow(h_bullet);
+					}
+					else
+					{
+						MoveWindow(h_bullet, rc.left, rc.top - BULLET_SPEED, 5, 15, TRUE);
+					}
+					return 0;
+				}
+				case ID_TIMER_ENEMY:
+					move_enemy();
+					break;
+			}
+			return 0;
+		
+		}
+	
+		return 0;
+	
+	case WM_KEYDOWN:
+		switch (wparam)
+		{
+			case VK_LEFT:
+				move_player(-1);
+				break;
+			case VK_RIGHT:
+				move_player(1);
+				break;
+			case VK_SPACE:
+				shoot_bullet();
+				break;
+		}
+		return 0;
+	
+	case WM_CTLCOLORSTATIC:
+	{
+		HWND hwndControl = (HWND)lparam; 
+		HBRUSH hBrush = (HBRUSH)GetWindowLongPtr(hwndControl, GWLP_USERDATA);
+
+		if (hBrush) {
+			SetBkMode((HDC)wparam, TRANSPARENT);
+			return (LRESULT)hBrush; 
+		}
+		break;
+	}
+
 	}
 	return DefWindowProcW(window, message, wparam, lparam);
 }
 
-void invaders::update_transparency()
+
+
+HWND invaders::create_window(DWORD style)
 {
-	BYTE a = 255 * 40 / 100;
-	SetLayeredWindowAttributes(m_main, 0, a,LWA_COLORKEY);
-	if (GetActiveWindow() == m_main)
-	{
-		
-	}
-	else {
-		BYTE a = 255 * 100 / 100;
-		SetLayeredWindowAttributes(m_main, 0, a, LWA_ALPHA);
-	}
-
-}
-
-HWND invaders::create_window(DWORD style, HWND parent, DWORD ex_style)
-{
-	RECT size{ 0, 0,800, 600};
-	AdjustWindowRectEx(&size, style, false, 0);
-
-	int window_width = size.right - size.left;
-	int window_height = size.bottom - size.top;
 	int screen_width = GetSystemMetrics(SM_CXSCREEN);
 	int screen_height = GetSystemMetrics(SM_CYSCREEN);
-	int pos_x = (screen_width - window_width) / 2;
-	int pos_y = (screen_height - window_height) / 2;
+	int pos_x = (screen_width - 800) / 2;
+	int pos_y = (screen_height - 600) / 2;
 
-	
 
 	HWND window = CreateWindowExW(
-		0,
+		WS_EX_TOPMOST | WS_EX_LAYERED,
 		s_class_name.c_str(),
 		L"Space Invaders", 
 		style,
-		
 		pos_x,pos_y,
-		window_width, window_height,
+		800, 600,
 		nullptr, 
 		nullptr,
 		m_instance,
@@ -101,15 +159,104 @@ HWND invaders::create_window(DWORD style, HWND parent, DWORD ex_style)
 	return window;
 }
 
+void invaders::create_player()
+{
+	player_x = 375;
+	h_player = CreateWindowExW(
+		0,
+		L"STATIC",
+		NULL,
+		WS_CHILD | WS_VISIBLE,
+		player_x, 450,
+		50, 50,
+		m_main,
+		nullptr,
+		m_instance,
+		NULL
+	);
+	SetWindowLongPtr(h_player, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(255,0, 0)));
+}
+
+void invaders::create_enemy()
+{
+	enemy_x = 375;
+	h_enemy = CreateWindowExW(
+		0,
+		L"STATIC",
+		NULL,
+		WS_CHILD | WS_VISIBLE,
+		enemy_x, 150,
+		50, 40,
+		m_main,
+		nullptr,
+		m_instance,
+		NULL
+	);
+	SetWindowLongPtr(h_enemy, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(70,70, 255)));
+	SetTimer(m_main, ID_TIMER_ENEMY, 500, NULL);
+}
+
+void invaders::move_enemy()
+{
+	RECT rc;
+	GetWindowRect(h_enemy, &rc);
+	MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+
+	int new_x = rc.left + (enemy_direction * 25);
+
+	if (new_x < 50 || new_x > 700)
+		enemy_direction *= -1;
+
+	MoveWindow(h_enemy, new_x, rc.top, 50, 40, TRUE);
+}
+
+void invaders::move_player(int direction)
+{
+	RECT rc;
+	GetWindowRect(h_player, &rc);
+	MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+
+	int new_x = rc.left + (direction * 10);
+	if (new_x >= 10 && new_x <= 730)
+		MoveWindow(h_player, new_x, rc.top, 50, 50, TRUE);
+
+}
+
+
+
+void invaders::shoot_bullet()
+{
+	RECT rc;
+	GetWindowRect(h_player, &rc);
+	MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+
+	HWND h_bullet = CreateWindowExW(
+		0,
+		L"STATIC",
+		NULL,
+		WS_CHILD | WS_VISIBLE,
+		rc.left + 23, rc.top - 15,
+		5, 15,
+		m_main,
+		nullptr,
+		m_instance,
+		NULL
+	);
+
+	SetWindowLongPtr(h_bullet, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(0, 0, 0)));
+	SetTimer(h_bullet, ID_TIMER_BULLET, 50, NULL);
+}
+
 
 
 invaders::invaders(HINSTANCE instance)
 {
 	register_class();
-	DWORD main_style = WS_OVERLAPPEDWINDOW | WS_BORDER |WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX| WS_EX_TOPMOST;
+	DWORD main_style = WS_OVERLAPPED|WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX;
 	m_main = create_window(main_style);
 	
-
+	create_player();
+	create_enemy();
 }
 
 int invaders::run(int show_command)
@@ -123,24 +270,6 @@ int invaders::run(int show_command)
 			return EXIT_FAILURE;
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);
-		/*if(GetForegroundWindow() == m_main)
-		{
-			BYTE a = 255 * 100 / 100;
-			SetLayeredWindowAttributes(m_main, 0, a, LWA_ALPHA);
-		}
-		else {
-			BYTE a = 255 * 40 / 100;
-			SetLayeredWindowAttributes(m_main, 0, a, LWA_ALPHA);
-		}*/
-		if(GetFocus() == m_main)
-		{
-			BYTE a = 255 * 100 / 100;
-			SetLayeredWindowAttributes(m_main, 0, a, LWA_ALPHA);
-		}
-		else {
-			BYTE a = 255 * 40 / 100;
-			SetLayeredWindowAttributes(m_main, 0, a, LWA_ALPHA);
-		}
 
 	}
 	return EXIT_SUCCESS;

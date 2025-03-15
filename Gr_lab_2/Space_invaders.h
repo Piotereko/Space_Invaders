@@ -3,6 +3,7 @@
 #include <string>
 
 
+
 class invaders
 {
 private:
@@ -14,12 +15,24 @@ private:
 	LRESULT window_proc(
 		HWND window, UINT message,
 		WPARAM wparam, LPARAM lparam);
-	HWND create_window(DWORD style, HWND parent = nullptr,
-		DWORD ex_style = 0);
+	HWND create_window(DWORD style);
+
 	HINSTANCE m_instance;
 	HWND m_main;
+	HWND h_player;
+	HWND h_enemy;
+	HWND h_bullet;
+	int player_x;
+	int enemy_x;
+	int enemy_direction =1;
 
-	void update_transparency();
+	void create_player();
+	void create_enemy();
+
+	void move_enemy();
+	void move_player(int direction);
+
+	void shoot_bullet();
 	
 
 public:
