@@ -132,7 +132,12 @@
     <ClCompile Include="Space_invaders.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="resource.h" />
     <ClInclude Include="Space_invaders.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\..\..\..\..\..\..\Downloads\Task2_EN\InvaderSprite.bmp" />
+    <Image Include="..\..\..\..\..\..\..\Downloads\Task2_EN\ShipSprite.bmp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

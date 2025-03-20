@@ -1,8 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <string>
-
-
+#include <vector>
 
 class invaders
 {
@@ -21,10 +20,11 @@ private:
 	HWND m_main;
 	HWND h_player;
 	HWND h_enemy;
-	HWND h_bullet;
+	std::vector<HWND> bullets;
 	int player_x;
 	int enemy_x;
 	int enemy_direction =1;
+
 
 	void create_player();
 	void create_enemy();
@@ -33,7 +33,14 @@ private:
 	void move_player(int direction);
 
 	void shoot_bullet();
+	void move_bullet();
+
+	void update_player_animation();
+
+	void update_enemy_animation();
 	
+	int player_frame;
+	int enemy_frame;
 
 public:
 	invaders(HINSTANCE instance);
