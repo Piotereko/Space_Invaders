@@ -227,13 +227,6 @@ void invaders::create_player()
 {
 	player_x = 375;
 
-	/*HBITMAP player_bitmap = (HBITMAP)LoadImageW(
-		m_instance,
-		L"ShipSprite.bmp",
-		IMAGE_BITMAP,
-		0, 0, LR_LOADFROMFILE
-	);*/
-
 	h_player = CreateWindowExW(
 		0,
 		L"STATIC",
@@ -246,7 +239,7 @@ void invaders::create_player()
 		m_instance,
 		NULL
 	);
-	//SendMessageW(h_player, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)player_bitmap);
+
 
 	SetWindowLongPtr(h_player, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(255, 0, 0)));
 
