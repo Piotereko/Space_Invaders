@@ -25,6 +25,15 @@ private:
 	int enemy_x;
 	int enemy_direction =1;
 
+	struct enemy
+	{
+		HWND hwnd;
+		int x;
+		int y;
+	};
+
+	std::vector<enemy> enemies;
+
 
 	void create_player();
 	void create_enemy();

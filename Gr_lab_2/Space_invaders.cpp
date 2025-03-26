@@ -230,7 +230,7 @@ void invaders::create_player()
 	h_player = CreateWindowExW(
 		0,
 		L"STATIC",
-		NULL, 
+		nullptr, 
 		WS_CHILD | WS_VISIBLE|SS_BITMAP,
 		player_x, 450,
 		50, 50,
@@ -250,26 +250,43 @@ void invaders::create_player()
 void invaders::create_enemy()
 {
 	enemy_x = 375;
+	int enemy_width = 50;
+	int enemy_height = 40;
+	int rows = 3;
+	int columns = 7;
+	for (int i = 0; i < rows; i++)
+	{
+		for (int j = 0; j < columns; j++)
+		{
+			int pos_x = j * (enemy_width + 10) + 225 - 30;
+			int pos_y = i * (enemy_height + 10) + 75;
+			HWND h_enemy = CreateWindowExW(
+				0,
+				L"STATIC",
+				nullptr,
+				WS_CHILD | WS_VISIBLE | SS_BITMAP,
+				pos_x,pos_y,
+				enemy_width,enemy_height,
+				m_main,
+				nullptr,
+				m_instance,
+				nullptr
+			);
 
-	/*HBITMAP enemy_bitmap = (HBITMAP)LoadImageW(
-		m_instance,
-		L"InvaderSprite.bmp",
-		IMAGE_BITMAP,
-		0, 0, LR_LOADFROMFILE);*/
+			enemy new_enemy;
+			new_enemy.hwnd = h_enemy;
+			new_enemy.x = pos_x;
+			new_enemy.y = pos_y;
+			enemies.push_back(new_enemy);
+		}
+	}
 
-	h_enemy = CreateWindowExW(
-		0,
-		L"STATIC",
-		NULL,
-		WS_CHILD | WS_VISIBLE|SS_BITMAP,
-		enemy_x, 150,
-		50, 40,
-		m_main,
-		nullptr,
-		m_instance,
-		NULL
-	);
-	SetWindowLongPtr(h_enemy, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(70, 70, 255)));
+	for(int i = 0; i < enemies.size(); i++)
+	{
+		SetWindowPos(enemies[i].hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+	}
+
+	//SetWindowLongPtr(h_enemy, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(70, 70, 255)));
 	enemy_frame = 0;
 	SetTimer(m_main, ID_TIMER_ENEMY_ANIMATION, 500, nullptr); 
 	SetTimer(m_main, ID_TIMER_ENEMY, 500, nullptr);
@@ -283,7 +300,7 @@ void invaders::move_enemy()
 
 	int new_x = rc.left + (enemy_direction * 25);
 
-	if (new_x < 50 || new_x > 700)
+	if (new_x < 200 || new_x > 500)
 		enemy_direction *= -1;
 
 	MoveWindow(h_enemy, new_x, rc.top, 50, 40, TRUE);
