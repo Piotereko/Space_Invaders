@@ -2,6 +2,8 @@
 #include <Windows.h>
 #include <string>
 #include <vector>
+#include <commdlg.h>
+#include <algorithm>
 
 class invaders
 {
@@ -14,6 +16,7 @@ private:
 	LRESULT window_proc(
 		HWND window, UINT message,
 		WPARAM wparam, LPARAM lparam);
+	
 	HWND create_window(DWORD style);
 
 	HINSTANCE m_instance;
@@ -23,7 +26,20 @@ private:
 	std::vector<HWND> bullets;
 	int player_x;
 	int enemy_x;
-	int enemy_direction =1;
+	int enemy_direction = 1;
+	int score = 0;
+	int sizemode;
+	wchar_t imageFilePath[MAX_PATH];
+	COLORREF backgroundColor = RGB(255, 255, 255);
+	HBITMAP  backgroundImage = nullptr;
+	int      backgroundmode = 0;
+	int background = 0;
+	int      mainWidth = 800;
+	int      mainHeight = 600;
+
+
+	HBITMAP BMPlayer = nullptr;
+	HBITMAP BMPEnemy = nullptr;
 
 	struct enemy
 	{
@@ -34,9 +50,12 @@ private:
 
 	std::vector<enemy> enemies;
 
-
+	void UpdateMenuChecks_BG(HMENU menu, int backgroundMode);
 	void create_player();
 	void create_enemy();
+	void StartNewGame();
+
+	void RenderSprites(HDC hdc);
 
 	void move_enemy();
 	void move_player(int direction);
@@ -44,12 +63,7 @@ private:
 	void shoot_bullet();
 	void move_bullet();
 
-	void update_player_animation();
-
-	void update_enemy_animation();
 	
-	int player_frame;
-	int enemy_frame;
 
 public:
 	invaders(HINSTANCE instance);

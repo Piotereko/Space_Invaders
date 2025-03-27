@@ -1,425 +1,721 @@
 #include "Space_invaders.h"
+#include "resource1.h"
 #include <stdexcept>
 #include <dwmapi.h>
 
+#pragma comment(lib, "Msimg32.lib")
+
+
 #define ID_TIMER_ENEMY 1
 #define ID_TIMER_BULLET 2
-#define ID_TIMER_PLAYER_ANIMATION 3
-#define ID_TIMER_ENEMY_ANIMATION  4
+
 #define BULLET_SPEED 15
 
 std::wstring const invaders::s_class_name{ L"Space Invaders" };
 
+INT_PTR CALLBACK About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam);
+bool SaveHBITMAPToFile(HBITMAP hBitmap, const std::wstring& filePath);
+
+#define CONFIG_FILE L"D:\\config.ini"
+void EnsureConfigExists()
+{
+    FILE* file;
+    _wfopen_s(&file, CONFIG_FILE, L"a+");
+    if (file) fclose(file);
+}
+
 bool invaders::register_class()
 {
-	WNDCLASSEXW desc{};
-	if (GetClassInfoExW(m_instance, s_class_name.c_str(), &desc) != 0)
-		return true;
-	desc = {
-			.cbSize = sizeof(WNDCLASSEXW),
-			.lpfnWndProc = window_proc_static,
-			.hInstance = m_instance,
-			.hCursor = LoadCursorW(nullptr, IDC_ARROW),
-			.hbrBackground = CreateSolidBrush(RGB(255,255,255)),
-			.lpszClassName = s_class_name.c_str()
-	};
+    WNDCLASSEXW desc{};
+    if (GetClassInfoExW(m_instance, s_class_name.c_str(), &desc) != 0)
+        return true;
+    desc = {
+        .cbSize = sizeof(WNDCLASSEXW),
+        .lpfnWndProc = window_proc_static,
+        .hInstance = m_instance,
+        .hCursor = LoadCursorW(nullptr, IDC_ARROW),
+        .hbrBackground = CreateSolidBrush(RGB(255,255,255)),
+        
+        .lpszMenuName = MAKEINTRESOURCEW(ID_MAINMENU),
+        .lpszClassName = s_class_name.c_str()
+    };
 
-	return RegisterClassExW(&desc) != 0;
+    return RegisterClassExW(&desc) != 0;
 }
 
 LRESULT invaders::window_proc_static(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-	invaders* app = nullptr;
-	if (message == WM_NCCREATE)
-	{
-		auto p = reinterpret_cast<LPCREATESTRUCTW>(lparam);
-		app = static_cast<invaders*>(p->lpCreateParams);
-		SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
-	}
-	else {
-		app = reinterpret_cast<invaders*>(GetWindowLongPtrW(window, GWLP_USERDATA));
-	}
+    invaders* app = nullptr;
+    if (message == WM_NCCREATE)
+    {
+        auto p = reinterpret_cast<LPCREATESTRUCTW>(lparam);
+        app = static_cast<invaders*>(p->lpCreateParams);
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
+    }
+    else {
+        app = reinterpret_cast<invaders*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    }
 
-	if (app != nullptr) {
-		return app->window_proc(window, message, wparam, lparam);
-	}
-	return DefWindowProcW(window, message, wparam, lparam);
+    if (app != nullptr) {
+        return app->window_proc(window, message, wparam, lparam);
+    }
+    return DefWindowProcW(window, message, wparam, lparam);
 }
 
 LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-	switch (message)
-	{
-	case WM_CLOSE:
-		DestroyWindow(window);
-		return 0;
+    switch (message)
+    {
+    case WM_CLOSE:
+        DestroyWindow(window);
+        return 0;
 
-	case WM_DESTROY:
-		if (window == m_main)
-			PostQuitMessage(EXIT_SUCCESS);
-		return 0;
+    case WM_DESTROY:
+        if (window == m_main)
+            PostQuitMessage(EXIT_SUCCESS);
+        return 0;
 
-	case WM_ACTIVATE:
-		if (LOWORD(wparam) == WA_INACTIVE)
-			SetLayeredWindowAttributes(window, 0, (BYTE)(255 * 0.4), LWA_ALPHA);
-		else
-			SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
-		return 0;
+    case WM_ACTIVATE:
 
-	case WM_TIMER:
-		switch (wparam)
-		{
-		case ID_TIMER_ENEMY:
-			move_enemy();
-			break;
-		case ID_TIMER_BULLET:
-			move_bullet();
-			break;
-		case ID_TIMER_PLAYER_ANIMATION:
-			update_player_animation();
-			break;
-		case ID_TIMER_ENEMY_ANIMATION:
-			update_enemy_animation();
-			break;
-		}
-		return 0;
-	case WM_KEYDOWN:
-		switch (wparam)
-		{
-		case VK_LEFT:
-			move_player(-1);
-			break;
-		case VK_RIGHT:
-			move_player(1);
-			break;
-		case VK_SPACE:
-			shoot_bullet();
-			break;
-		}
-		return 0;
+        if (LOWORD(wparam) == WA_INACTIVE)
+            SetLayeredWindowAttributes(window, 0, (BYTE)(255 * 0.4), LWA_ALPHA);
+        else
+            SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+        return 0;
 
-	case WM_CTLCOLORSTATIC:
-	{
-		HWND hwndControl = (HWND)lparam;
-		HBRUSH hBrush = (HBRUSH)GetWindowLongPtr(hwndControl, GWLP_USERDATA);
+    case WM_TIMER:
+        switch (wparam)
+        {
+        case ID_TIMER_ENEMY:
+            move_enemy();
+            break;
+        case ID_TIMER_BULLET:
+            move_bullet();
+            break;
+        }
+        return 0;
 
-		if (hBrush) {
-			SetBkMode((HDC)wparam, TRANSPARENT);
-			return (LRESULT)hBrush;
-		}
-		break;
-	}
-	case WM_PAINT:
-	{
-		PAINTSTRUCT ps;
-		HDC hdc = BeginPaint(window, &ps);
+    case WM_KEYDOWN:
+        switch (wparam)
+        {
+        case VK_LEFT:
+            move_player(-1);
+            break;
+        case VK_RIGHT:
+            move_player(1);
+            break;
+        case VK_SPACE:
+            shoot_bullet();
+            break;
+        }
+        return 0;
 
-		// --- Draw the player sprite (manually) ---
-		if (h_player)
-		{
-			// Where is the child window 'h_player' on the parent?
-			RECT rc;
-			GetWindowRect(h_player, &rc);
-			MapWindowPoints(HWND_DESKTOP, window, (LPPOINT)&rc, 2);
+    case WM_CTLCOLORSTATIC:
+    {
 
-			// Load the full sprite sheet from file
-			// (You could load this once at startup for efficiency.)
-			HDC memDC = CreateCompatibleDC(hdc);
-			HBITMAP playerBitmap = (HBITMAP)LoadImageW(
-				m_instance,
-				L"ShipSprite.bmp",   // Multiple frames laid out horizontally
-				IMAGE_BITMAP,
-				0, 0,
-				LR_LOADFROMFILE
-			);
-			HGDIOBJ oldBmp = SelectObject(memDC, playerBitmap);
+        HWND hwndControl = (HWND)lparam;
+        HBRUSH hBrush = (HBRUSH)GetWindowLongPtr(hwndControl, GWLP_USERDATA);
 
-			// Suppose each frame is 50x50; 'player_frame' picks the offset
-			// If you have 4 frames horizontally, offset = player_frame * 50
-			int frame_width = 50;
-			int frame_height = 50;
-			int offset_x = player_frame * frame_width;
+        if (hBrush) {
+            SetBkMode((HDC)wparam, TRANSPARENT);
+            return (LRESULT)hBrush;
+        }
+        break;
+    }
+    case WM_COMMAND:
+    {
+        int wmId = LOWORD(wparam);
+        HMENU menu = GetMenu(window);
+        switch (wmId)
+        {
+        case ID_GAME_NEWGAME:
+            StartNewGame();
+            break;
+     
+        case ID_OPTIONS_SMALL:
+            sizemode = 0;
+            StartNewGame();
+            break;
+        case ID_OPTIONS_MEDIUM:
+            sizemode = 1;
+            StartNewGame();
+            break;
+        case ID_OPTIONS_LARGE:
+            sizemode = 2;
+            StartNewGame();
+            break;
+        case ID_BACKGROUND_SOLIDCOLOR:
+            background = 0;
+            CHOOSECOLOR cc;
+            static COLORREF acrCustClr[16];
+            ZeroMemory(&cc, sizeof(cc));
+            cc.lStructSize = sizeof(cc);
+            cc.hwndOwner = window;
+            cc.lpCustColors = (LPDWORD)acrCustClr;
+            cc.Flags = CC_FULLOPEN | CC_RGBINIT;
 
-			// Copy that frame from the sprite sheet to the parent window
-			BitBlt(
-				hdc,
-				rc.left, rc.top,
-				frame_width, frame_height,
-				memDC,
-				offset_x, 0,    // source offset in sprite sheet
-				SRCCOPY
-			);
+            if (ChooseColor(&cc) == TRUE)
+            {
+                backgroundColor = cc.rgbResult;
+                InvalidateRect(window, NULL, TRUE);
+            }
+            backgroundImage = NULL;
+            break;
+        case ID_BACKGROUND_IMAGE:
+            background = 1;
+            OPENFILENAME ofn;
+            wchar_t szFile[260];
+            ZeroMemory(&ofn, sizeof(ofn));
+            ofn.lStructSize = sizeof(ofn);
+            ofn.hwndOwner = window;
+            ofn.lpstrFile = szFile;
+            ofn.nMaxFile = sizeof(szFile);
+            ofn.lpstrFilter = L"Image Files\0*.BMP\0All Files\0*.*\0";
+            ofn.nFilterIndex = 1;
+            ofn.lpstrFile[0] = '\0';
+            ofn.nMaxFile = sizeof(szFile);
+            ofn.lpstrFileTitle = NULL;
+            ofn.nMaxFileTitle = 0;
+            ofn.lpstrInitialDir = NULL;
+            ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
+            if (GetOpenFileName(&ofn) == TRUE)
+            {
+                wcscpy_s(imageFilePath, ARRAYSIZE(imageFilePath), ofn.lpstrFile);
+                backgroundImage = (HBITMAP)LoadImageW(NULL, imageFilePath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+                backgroundColor = RGB(255, 255, 255);
+                InvalidateRect(window, NULL, TRUE);
+            }
+            break;
+        case ID_BACKGROUND_CENTER:
+            backgroundmode = 0;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_CENTER);
+            InvalidateRect(window, NULL, TRUE);
+            break;
+        case ID_BACKGROUND_FILL:
+            backgroundmode = 1;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_FILL);
+            InvalidateRect(window, NULL, TRUE);
+            break;
+        case ID_BACKGROUND_TILE:
+            backgroundmode = 2;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_TILE);
+            InvalidateRect(window, NULL, TRUE);
+            break;
+        case ID_BACKGROUND_FIT:
+            backgroundmode = 3;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_FIT);
+            InvalidateRect(window, NULL, TRUE);
+            break;
+        }
+    
+    }
+    case WM_PAINT:
+    {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(window, &ps);
 
-			SelectObject(memDC, oldBmp);
-			DeleteObject(playerBitmap);
-			DeleteDC(memDC);
-		}
 
-		// --- Draw the enemy sprite (manually) ---
-		if (h_enemy)
-		{
-			RECT rc;
-			GetWindowRect(h_enemy, &rc);
-			MapWindowPoints(HWND_DESKTOP, window, (LPPOINT)&rc, 2);
+        if (backgroundColor != RGB(255, 255, 255))
+        {
+            HBRUSH hBrush = CreateSolidBrush(backgroundColor);
+            FillRect(hdc, &ps.rcPaint, hBrush);
+            DeleteObject(hBrush);
+        }
+        else if (backgroundImage != NULL)
+        {
+            HDC hdcMem = CreateCompatibleDC(hdc);
+            SelectObject(hdcMem, backgroundImage);
 
-			HDC memDC = CreateCompatibleDC(hdc);
-			HBITMAP enemyBitmap = (HBITMAP)LoadImageW(
-				m_instance,
-				L"InvaderSprite.bmp",  // Multiple frames laid out horizontally
-				IMAGE_BITMAP,
-				0, 0,
-				LR_LOADFROMFILE
-			);
-			HGDIOBJ oldBmp = SelectObject(memDC, enemyBitmap);
+            BITMAP bitmap;
+            GetObjectW(backgroundImage, sizeof(bitmap), &bitmap);
 
-			// Suppose each frame is 50x40 for the enemy
-			int frame_width = 50;
-			int frame_height = 40;
-			int offset_x = enemy_frame * frame_width;
+            switch (backgroundmode)
+            {
+            case 0:
+                BitBlt(
+                    hdc,
+                    (ps.rcPaint.right - bitmap.bmWidth) / 2,
+                    (ps.rcPaint.bottom - bitmap.bmHeight) / 2,
+                    bitmap.bmWidth,
+                    bitmap.bmHeight,
+                    hdcMem,
+                    0, 0,
+                    SRCCOPY
+                );
+                break;
+            case 1:
+                StretchBlt(
+                    hdc,
+                    0, 0,
+                    mainWidth, mainHeight,
+                    hdcMem,
+                    0, 0,
+                    bitmap.bmWidth, bitmap.bmHeight,
+                    SRCCOPY
+                );
+                break;
+            case 2:
+                for (int y = 0; y < ps.rcPaint.bottom; y += bitmap.bmHeight) {
+                    for (int x = 0; x < ps.rcPaint.right; x += bitmap.bmWidth) {
+                        BitBlt(hdc, x, y, bitmap.bmWidth, bitmap.bmHeight, hdcMem, 0, 0, SRCCOPY);
+                    }
+                }
+                break;
+            case 3:
+            {
+                float ratio = std::min(
+                    (float)(ps.rcPaint.right - ps.rcPaint.left) / bitmap.bmWidth,
+                    (float)(ps.rcPaint.bottom - ps.rcPaint.top) / bitmap.bmHeight
+                );
+                int newWidth = (int)(bitmap.bmWidth * ratio);
+                int newHeight = (int)(bitmap.bmHeight * ratio);
+                int xPos = (ps.rcPaint.right - newWidth) / 2;
+                int yPos = (ps.rcPaint.bottom - newHeight) / 2;
 
-			BitBlt(
-				hdc,
-				rc.left, rc.top,
-				frame_width, frame_height,
-				memDC,
-				offset_x, 0,  // source offset for the enemy sprite
-				SRCCOPY
-			);
+                StretchBlt(
+                    hdc,
+                    xPos, yPos,
+                    newWidth, newHeight,
+                    hdcMem,
+                    0, 0,
+                    bitmap.bmWidth, bitmap.bmHeight,
+                    SRCCOPY
+                );
+            }
+            break;
+            }
+            DeleteDC(hdcMem);
+        }
 
-			SelectObject(memDC, oldBmp);
-			DeleteObject(enemyBitmap);
-			DeleteDC(memDC);
-		}
 
-		EndPaint(window, &ps);
-	}
-	return 0;
-	}
-	return DefWindowProcW(window, message, wparam, lparam);
+        HFONT hFont = CreateFontW(
+            25, 0, 0, 0, FW_NORMAL,
+            FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            DEFAULT_QUALITY,
+            FF_DONTCARE,
+            L"Lucida Console"
+        );
+        HFONT oldFont = (HFONT)SelectObject(hdc, hFont);
+
+        std::wstring scoreText = L"Score: " + std::to_wstring(score);
+        SetTextColor(hdc, RGB(0, 0, 0));
+        SetBkMode(hdc, TRANSPARENT);
+
+        RECT rect;
+        GetClientRect(window, &rect);
+        rect.top = rect.bottom - 30;
+        rect.left = 10;
+
+        DrawTextW(
+            hdc,
+            scoreText.c_str(),
+            -1,
+            &rect,
+            DT_LEFT | DT_NOCLIP
+        );
+
+        SelectObject(hdc, oldFont);
+        DeleteObject(hFont);
+
+
+        RenderSprites(hdc);
+
+        EndPaint(window, &ps);
+        return 0;
+    }
+
+
+    }
+    return DefWindowProcW(window, message, wparam, lparam);
 }
 
+void invaders::StartNewGame() 
+{
 
+    score = 0;
+    enemies.clear();
+    create_enemy();
+    create_player();
+}
+
+void invaders::UpdateMenuChecks_BG(HMENU menu, int backgroundMode)
+{
+    // Uncheck all options first
+    CheckMenuItem(menu, ID_BACKGROUND_CENTER, MF_BYCOMMAND | MF_UNCHECKED);
+    CheckMenuItem(menu, ID_BACKGROUND_FILL, MF_BYCOMMAND | MF_UNCHECKED);
+    CheckMenuItem(menu, ID_BACKGROUND_TILE, MF_BYCOMMAND | MF_UNCHECKED);
+    CheckMenuItem(menu, ID_BACKGROUND_FIT, MF_BYCOMMAND | MF_UNCHECKED);
+
+    // Check the current background mode
+    switch (backgroundmode)
+    {
+    case 0:
+        CheckMenuItem(menu, ID_BACKGROUND_CENTER, MF_BYCOMMAND | MF_CHECKED);
+        break;
+    case 1:
+        CheckMenuItem(menu, ID_BACKGROUND_FILL, MF_BYCOMMAND | MF_CHECKED);
+        break;
+    case 2:
+        CheckMenuItem(menu, ID_BACKGROUND_TILE, MF_BYCOMMAND | MF_CHECKED);
+        break;
+    case 3:
+        CheckMenuItem(menu, ID_BACKGROUND_FIT, MF_BYCOMMAND | MF_CHECKED);
+        break;
+    }
+}
+
+void invaders::RenderSprites(HDC hdc)
+{
+
+    if (h_player && BMPlayer)
+    {
+        RECT rc;
+        GetWindowRect(h_player, &rc);
+        MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+
+        HDC memDC = CreateCompatibleDC(hdc);
+        HGDIOBJ oldObj = SelectObject(memDC, BMPlayer);
+
+        
+        int frame_width = 50;
+        int frame_height = 50;
+        
+        COLORREF transparentColor = GetPixel(memDC, 0, 0);
+
+        TransparentBlt(
+            hdc,
+            rc.left, rc.top,
+            frame_width, frame_height,
+            memDC,
+            0, 0,
+            frame_width, frame_height,
+            transparentColor
+        );
+
+        SelectObject(memDC, oldObj);
+        DeleteDC(memDC);
+    }
+
+    
+
+    if (!enemies.empty() && BMPEnemy)
+    {
+        HDC memDC = CreateCompatibleDC(hdc);
+        HGDIOBJ oldObj = SelectObject(memDC, BMPEnemy);
+
+        int enemyWidth = 50;
+        int enemyHeight = 40;
+
+        COLORREF transparentCr = GetPixel(memDC, 0, 0);
+
+        for (auto& e : enemies)
+        {
+            RECT r;
+            GetWindowRect(e.hwnd, &r);
+            MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&r, 2);
+
+           
+
+            TransparentBlt(
+                hdc,
+                r.left, r.top,
+                enemyWidth, enemyHeight,
+                memDC,
+                0, 0,
+                enemyWidth, enemyHeight,
+                transparentCr
+            );
+        }
+
+        SelectObject(memDC, oldObj);
+        DeleteDC(memDC);
+
+        // Optionally animate enemy_frame: 
+        // enemy_frame = (enemy_frame + 1) % NUM_FRAMES;
+    }
+}
 
 HWND invaders::create_window(DWORD style)
 {
-	int screen_width = GetSystemMetrics(SM_CXSCREEN);
-	int screen_height = GetSystemMetrics(SM_CYSCREEN);
-	int pos_x = (screen_width - 800) / 2;
-	int pos_y = (screen_height - 600) / 2;
+    int screen_width = GetSystemMetrics(SM_CXSCREEN);
+    int screen_height = GetSystemMetrics(SM_CYSCREEN);
+    int pos_x = (screen_width - 800) / 2;
+    int pos_y = (screen_height - 600) / 2;
 
+    HWND window = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_LAYERED,
+        s_class_name.c_str(),
+        L"Space Invaders",
+        style,
+        pos_x, pos_y,
+        800, 600,
+        nullptr,
+        nullptr,
+        m_instance,
+        this
+    );
 
-	HWND window = CreateWindowExW(
-		WS_EX_TOPMOST | WS_EX_LAYERED,
-		s_class_name.c_str(),
-		L"Space Invaders",
-		style,
-		pos_x, pos_y,
-		800, 600,
-		nullptr,
-		nullptr,
-		m_instance,
-		this);
-	SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-	return window;
+    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    return window;
 }
+
+
 
 void invaders::create_player()
 {
-	player_x = 375;
+    player_x = 375; 
 
-	h_player = CreateWindowExW(
-		0,
-		L"STATIC",
-		nullptr, 
-		WS_CHILD | WS_VISIBLE|SS_BITMAP,
-		player_x, 450,
-		50, 50,
-		m_main,
-		nullptr,
-		m_instance,
-		NULL
-	);
+    h_player = CreateWindowExW(
+        0,
+        L"STATIC",
+        nullptr,
+        WS_CHILD | WS_VISIBLE | SS_BITMAP,
+        player_x, 450,
+        50, 50,
+        m_main,
+        nullptr,
+        m_instance,
+        NULL
+    );
+    SetWindowLongPtr(h_player, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(255, 0, 0)));
 
-
-	SetWindowLongPtr(h_player, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(255, 0, 0)));
-
-	player_frame = 0;
-	SetTimer(m_main, ID_TIMER_PLAYER_ANIMATION, 100, nullptr);
+   
 }
 
 void invaders::create_enemy()
 {
-	enemy_x = 375;
-	int enemy_width = 50;
-	int enemy_height = 40;
-	int rows = 3;
-	int columns = 7;
-	for (int i = 0; i < rows; i++)
-	{
-		for (int j = 0; j < columns; j++)
-		{
-			int pos_x = j * (enemy_width + 10) + 225 - 30;
-			int pos_y = i * (enemy_height + 10) + 75;
-			HWND h_enemy = CreateWindowExW(
-				0,
-				L"STATIC",
-				nullptr,
-				WS_CHILD | WS_VISIBLE | SS_BITMAP,
-				pos_x,pos_y,
-				enemy_width,enemy_height,
-				m_main,
-				nullptr,
-				m_instance,
-				nullptr
-			);
+   
+    int enemy_width = 50;
+    int enemy_height = 40;
+    int rows = 3;
+    int columns = 7;
 
-			enemy new_enemy;
-			new_enemy.hwnd = h_enemy;
-			new_enemy.x = pos_x;
-			new_enemy.y = pos_y;
-			enemies.push_back(new_enemy);
-		}
-	}
+    for (int i = 0; i < rows; i++)
+    {
+        for (int j = 0; j < columns; j++)
+        {
+            int pos_x = j * (enemy_width + 10) + 225 - 30;
+            int pos_y = i * (enemy_height + 10) + 75;
 
-	for(int i = 0; i < enemies.size(); i++)
-	{
-		SetWindowPos(enemies[i].hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-	}
+            HWND h_enemy_local = CreateWindowExW(
+                0,
+                L"STATIC",
+                nullptr,
+                WS_CHILD | WS_VISIBLE | SS_BITMAP,
+                pos_x, pos_y,
+                enemy_width, enemy_height,
+                m_main,
+                nullptr,
+                m_instance,
+                nullptr
+            );
 
-	//SetWindowLongPtr(h_enemy, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(70, 70, 255)));
-	enemy_frame = 0;
-	SetTimer(m_main, ID_TIMER_ENEMY_ANIMATION, 500, nullptr); 
-	SetTimer(m_main, ID_TIMER_ENEMY, 500, nullptr);
+            enemy new_enemy;
+            new_enemy.hwnd = h_enemy_local;
+            new_enemy.x = pos_x;
+            new_enemy.y = pos_y;
+            enemies.push_back(new_enemy);
+        }
+    }
+
+    
+    for (int i = 0; i < (int)enemies.size(); i++)
+    {
+        SetWindowPos(enemies[i].hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    }
+
+    SetTimer(m_main, ID_TIMER_ENEMY, 500, nullptr);
 }
 
 void invaders::move_enemy()
 {
-	RECT rc;
-	GetWindowRect(h_enemy, &rc);
-	MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+   
+    bool reverse = false;
+    for (auto& e : enemies)
+    {
+        
+        RECT rc;
+        GetWindowRect(e.hwnd, &rc);
+        MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
 
-	int new_x = rc.left + (enemy_direction * 25);
+        int new_x = rc.left + (enemy_direction * 25);
 
-	if (new_x < 200 || new_x > 500)
-		enemy_direction *= -1;
+        if (new_x < 50 || new_x > 700) 
+        {
+            reverse = true;
+            break;
+        }
+    }
+    if (reverse)
+    {
+        enemy_direction *= -1;
+    }
 
-	MoveWindow(h_enemy, new_x, rc.top, 50, 40, TRUE);
+    for (auto& e : enemies)
+    {
+        RECT rc;
+        GetWindowRect(e.hwnd, &rc);
+        MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+
+        int new_x = rc.left + (enemy_direction * 25);
+        int width = rc.right - rc.left;
+        int height = rc.bottom - rc.top;
+
+        MoveWindow(e.hwnd, new_x, rc.top, width, height, TRUE);
+    }
 }
 
 void invaders::move_player(int direction)
 {
-	RECT rc;
-	GetWindowRect(h_player, &rc);
-	MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+    RECT rc;
+    GetWindowRect(h_player, &rc);
+    MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
 
-	int new_x = rc.left + (direction * 10);
-	if (new_x >= 10 && new_x <= 730) {
-		MoveWindow(h_player, new_x, rc.top, 50, 50, TRUE);
-	}
-
+    int new_x = rc.left + (direction * 10);
+    
+    if (new_x >= 10 && new_x <= 730) {
+        MoveWindow(h_player, new_x, rc.top, 50, 50, TRUE);
+    }
 }
-
 
 
 void invaders::shoot_bullet()
 {
+    RECT rc;
+    GetWindowRect(h_player, &rc);
+    MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
 
-	RECT rc;
-	GetWindowRect(h_player, &rc);
-	MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+    HWND new_bullet = CreateWindowExW(
+        0,
+        L"STATIC",
+        NULL,
+        WS_CHILD | WS_VISIBLE,
+        rc.left + 23, rc.top - 15,
+        5, 15,
+        m_main,
+        nullptr,
+        m_instance,
+        NULL
+    );
+    SetWindowLongPtr(new_bullet, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(0, 0, 0)));
 
-	HWND new_bullet = CreateWindowExW(
-		0,
-		L"STATIC",
-		NULL,
-		WS_CHILD | WS_VISIBLE,
-		rc.left + 23, rc.top - 15,
-		5, 15,
-		m_main,
-		nullptr,
-		m_instance,
-		NULL
-	);
-
-	SetWindowLongPtr(new_bullet, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(0, 0, 0)));
-
-	bullets.push_back(new_bullet);
-
+    bullets.push_back(new_bullet);
 }
+
 
 void invaders::move_bullet()
 {
-	for (auto it = bullets.begin(); it != bullets.end(); )
-	{
-		HWND bullet = *it;
-		RECT rc;
-		GetWindowRect(bullet, &rc);
-		MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
+  
+    for (auto bulletIt = bullets.begin(); bulletIt != bullets.end(); )
+    {
+        HWND bullet = *bulletIt;
+        RECT bullet_rc;
+        GetWindowRect(bullet, &bullet_rc);
+        MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&bullet_rc, 2);
 
-		int new_y = rc.top - BULLET_SPEED;
-		if (new_y > 0)
-		{
-			MoveWindow(bullet, rc.left, new_y, 5, 15, TRUE);
-			RECT enemy_rc;
-			GetWindowRect(h_enemy, &enemy_rc);
-			MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&enemy_rc, 2);
+        int new_y = bullet_rc.top - BULLET_SPEED;
+        if (new_y > 0)
+        {
+            
+            MoveWindow(bullet, bullet_rc.left, new_y, 5, 15, TRUE);
 
-			if (IntersectRect(&rc, &rc, &enemy_rc)) 
-			{
-				DestroyWindow(bullet);
-				it = bullets.erase(it); 
-				DestroyWindow(h_enemy); 
-			}
-			else
-			{
-				++it;
-			}
-		}
-		else
-		{
-			DestroyWindow(bullet);
-			it = bullets.erase(it);
-		}
-	}
+            
+            bool bulletDestroyed = false;
+            for (auto enemyIt = enemies.begin(); enemyIt != enemies.end(); )
+            {
+                RECT enemy_rc;
+                GetWindowRect(enemyIt->hwnd, &enemy_rc);
+                MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&enemy_rc, 2);
 
-}
+                
+                RECT overlap;
+                if (IntersectRect(&overlap, &bullet_rc, &enemy_rc))
+                {
+                    
+                    DestroyWindow(bullet);
+                    bulletIt = bullets.erase(bulletIt);
 
-void invaders::update_player_animation()
-{
-	player_frame = (player_frame + 1) % 4;
-	InvalidateRect(m_main, nullptr, TRUE);
-}
+                    
+                    DestroyWindow(enemyIt->hwnd);
+                    enemyIt = enemies.erase(enemyIt);
+                    score++;
 
-void invaders::update_enemy_animation()
-{
-	enemy_frame = (enemy_frame + 1) % 4;
-	InvalidateRect(m_main, nullptr, TRUE);
+                    bulletDestroyed = true;
+                    break;
+                }
+                else
+                {
+                    ++enemyIt;
+                }
+            }
+            // If bullet was destroyed during collision, skip increment here
+            if (!bulletDestroyed)
+            {
+                ++bulletIt;
+            }
+        }
+        else
+        {
+            // bullet went off the top, remove it
+            DestroyWindow(bullet);
+            bulletIt = bullets.erase(bulletIt);
+        }
+    }
+    InvalidateRect(m_main, NULL, TRUE);
 }
 
 
 invaders::invaders(HINSTANCE instance)
 {
-	register_class();
-	DWORD main_style = WS_OVERLAPPED | WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX;
-	m_main = create_window(main_style);
+    register_class();
+    DWORD main_style = WS_OVERLAPPED | WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX;
+    m_main = create_window(main_style);
 
-	create_player();
-	create_enemy();
-	SetTimer(m_main, ID_TIMER_BULLET, 50, NULL);
+    BMPlayer = (HBITMAP)LoadImageW(
+        m_instance,
+        L"ShipSprite.bmp",
+        IMAGE_BITMAP,
+        0, 0,
+        LR_LOADFROMFILE);
+  
+    BMPEnemy = (HBITMAP)LoadImageW(
+        m_instance,
+        L"InvaderSprite.bmp",
+        IMAGE_BITMAP,
+        0, 0,
+        LR_LOADFROMFILE);
+    enemy_direction = 1;
+
+    create_player();
+    create_enemy();
+
+    // Start bullet timer
+    SetTimer(m_main, ID_TIMER_BULLET, 50, NULL);
 }
+
 
 int invaders::run(int show_command)
 {
-	ShowWindow(m_main, show_command);
-	MSG msg{};
-	BOOL result = TRUE;
-	while ((result = GetMessageW(&msg, nullptr, 0, 0)) != 0)
-	{
-		if (result == -1)
-			return EXIT_FAILURE;
-		TranslateMessage(&msg);
-		DispatchMessageW(&msg);
+    ShowWindow(m_main, show_command);
+    MSG msg{};
+    BOOL result = TRUE;
+    HACCEL shortcuts = LoadAcceleratorsW(m_instance, MAKEINTRESOURCEW(IDR_SHORTCUTS));
 
-	}
-	return EXIT_SUCCESS;
+    while ((result = GetMessageW(&msg, nullptr, 0, 0)) != 0)
+    {
+        if (result == -1)
+            return EXIT_FAILURE;
+        if (!TranslateAcceleratorW(
+            msg.hwnd, shortcuts, &msg))
+        {
+
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    return EXIT_SUCCESS;
 }
+
