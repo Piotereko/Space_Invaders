@@ -133,19 +133,33 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
             break;
      
         case ID_OPTIONS_SMALL:
-            sizemode = 0;
+            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_CHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_UNCHECKED);
+            mainWidth = 600;
+            mainHeight = 450;
             StartNewGame();
             break;
         case ID_OPTIONS_MEDIUM:
-            sizemode = 1;
+            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_CHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_UNCHECKED);
+            mainWidth = 800;
+            mainHeight = 600;
             StartNewGame();
             break;
         case ID_OPTIONS_LARGE:
-            sizemode = 2;
+            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_CHECKED);
+            mainWidth = 1200;
+            mainHeight = 900;
             StartNewGame();
             break;
         case ID_BACKGROUND_SOLIDCOLOR:
             background = 0;
+            CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_CHECKED);
             CHOOSECOLOR cc;
             static COLORREF acrCustClr[16];
             ZeroMemory(&cc, sizeof(cc));
@@ -163,6 +177,8 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
             break;
         case ID_BACKGROUND_IMAGE:
             background = 1;
+            CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_CHECKED);
+            CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_UNCHECKED);
             OPENFILENAME ofn;
             wchar_t szFile[260];
             ZeroMemory(&ofn, sizeof(ofn));
@@ -339,17 +355,23 @@ void invaders::StartNewGame()
     enemies.clear();
     create_enemy();
     create_player();
+    int screen_width = GetSystemMetrics(SM_CXSCREEN);
+    int screen_height = GetSystemMetrics(SM_CYSCREEN);
+    int pos_x = (screen_width - mainWidth) / 2;
+    int pos_y = (screen_height - mainHeight) / 2;
+    MoveWindow(m_main, pos_x, pos_y, mainWidth, mainHeight, TRUE);
+    InvalidateRect(m_main, NULL, TRUE);
 }
 
 void invaders::UpdateMenuChecks_BG(HMENU menu, int backgroundMode)
 {
-    // Uncheck all options first
+    
     CheckMenuItem(menu, ID_BACKGROUND_CENTER, MF_BYCOMMAND | MF_UNCHECKED);
     CheckMenuItem(menu, ID_BACKGROUND_FILL, MF_BYCOMMAND | MF_UNCHECKED);
     CheckMenuItem(menu, ID_BACKGROUND_TILE, MF_BYCOMMAND | MF_UNCHECKED);
     CheckMenuItem(menu, ID_BACKGROUND_FIT, MF_BYCOMMAND | MF_UNCHECKED);
 
-    // Check the current background mode
+    
     switch (backgroundmode)
     {
     case 0:
@@ -382,7 +404,7 @@ void invaders::RenderSprites(HDC hdc)
         
         int frame_width = 50;
         int frame_height = 50;
-        
+        int frame_x = player_frame * frame_width;
         COLORREF transparentColor = GetPixel(memDC, 0, 0);
 
         TransparentBlt(
@@ -390,7 +412,7 @@ void invaders::RenderSprites(HDC hdc)
             rc.left, rc.top,
             frame_width, frame_height,
             memDC,
-            0, 0,
+            frame_x, 0,
             frame_width, frame_height,
             transparentColor
         );
@@ -411,20 +433,20 @@ void invaders::RenderSprites(HDC hdc)
 
         COLORREF transparentCr = GetPixel(memDC, 0, 0);
 
+        int frame_x = enemy_frame * 50;
+
         for (auto& e : enemies)
         {
             RECT r;
             GetWindowRect(e.hwnd, &r);
             MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&r, 2);
 
-           
-
             TransparentBlt(
                 hdc,
                 r.left, r.top,
                 enemyWidth, enemyHeight,
                 memDC,
-                0, 0,
+                frame_x, 0,
                 enemyWidth, enemyHeight,
                 transparentCr
             );
@@ -432,26 +454,23 @@ void invaders::RenderSprites(HDC hdc)
 
         SelectObject(memDC, oldObj);
         DeleteDC(memDC);
-
-        // Optionally animate enemy_frame: 
-        // enemy_frame = (enemy_frame + 1) % NUM_FRAMES;
     }
 }
 
-HWND invaders::create_window(DWORD style)
+HWND invaders::create_window()
 {
     int screen_width = GetSystemMetrics(SM_CXSCREEN);
     int screen_height = GetSystemMetrics(SM_CYSCREEN);
-    int pos_x = (screen_width - 800) / 2;
-    int pos_y = (screen_height - 600) / 2;
+    int pos_x = (screen_width - mainWidth) / 2;
+    int pos_y = (screen_height - mainHeight) / 2;
 
     HWND window = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_LAYERED,
         s_class_name.c_str(),
         L"Space Invaders",
-        style,
+        WS_OVERLAPPED | WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX,
         pos_x, pos_y,
-        800, 600,
+        mainWidth, mainHeight,
         nullptr,
         nullptr,
         m_instance,
@@ -480,7 +499,7 @@ void invaders::create_player()
         m_instance,
         NULL
     );
-    SetWindowLongPtr(h_player, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(255, 0, 0)));
+    //SetWindowLongPtr(h_player, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(255, 0, 0)));
 
    
 }
@@ -527,45 +546,38 @@ void invaders::create_enemy()
         SetWindowPos(enemies[i].hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
     }
 
-    SetTimer(m_main, ID_TIMER_ENEMY, 500, nullptr);
+    SetTimer(m_main, ID_TIMER_ENEMY, 60, nullptr);
 }
 
 void invaders::move_enemy()
 {
    
-    bool reverse = false;
-    for (auto& e : enemies)
+    static int offset = 0;
+    static int direction = 1;
+    const int step = 2;
+    const int maxOffset = 25;
+    offset += direction * step;
+    if (offset >= maxOffset)
     {
-        
-        RECT rc;
-        GetWindowRect(e.hwnd, &rc);
-        MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
-
-        int new_x = rc.left + (enemy_direction * 25);
-
-        if (new_x < 50 || new_x > 700) 
-        {
-            reverse = true;
-            break;
-        }
+        offset = maxOffset;
+        direction = -1;
     }
-    if (reverse)
+    else if (offset <= -maxOffset)
     {
-        enemy_direction *= -1;
+        offset = -maxOffset;
+        direction = 1;
     }
-
     for (auto& e : enemies)
     {
         RECT rc;
         GetWindowRect(e.hwnd, &rc);
         MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
-
-        int new_x = rc.left + (enemy_direction * 25);
         int width = rc.right - rc.left;
         int height = rc.bottom - rc.top;
-
+        int new_x = e.x + offset;
         MoveWindow(e.hwnd, new_x, rc.top, width, height, TRUE);
     }
+    enemy_frame = (enemy_frame + 1) %4;
 }
 
 void invaders::move_player(int direction)
@@ -579,6 +591,7 @@ void invaders::move_player(int direction)
     if (new_x >= 10 && new_x <= 730) {
         MoveWindow(h_player, new_x, rc.top, 50, 50, TRUE);
     }
+    player_frame = (player_frame + 1) % 3;
 }
 
 
@@ -672,7 +685,7 @@ invaders::invaders(HINSTANCE instance)
 {
     register_class();
     DWORD main_style = WS_OVERLAPPED | WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX;
-    m_main = create_window(main_style);
+    m_main = create_window();
 
     BMPlayer = (HBITMAP)LoadImageW(
         m_instance,

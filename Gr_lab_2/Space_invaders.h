@@ -17,7 +17,7 @@ private:
 		HWND window, UINT message,
 		WPARAM wparam, LPARAM lparam);
 	
-	HWND create_window(DWORD style);
+	HWND create_window();
 
 	HINSTANCE m_instance;
 	HWND m_main;
@@ -29,6 +29,8 @@ private:
 	int enemy_direction = 1;
 	int score = 0;
 	int sizemode;
+	int main_win_pos_x;
+	int main_win_pos_y;
 	wchar_t imageFilePath[MAX_PATH];
 	COLORREF backgroundColor = RGB(255, 255, 255);
 	HBITMAP  backgroundImage = nullptr;
@@ -36,6 +38,9 @@ private:
 	int background = 0;
 	int      mainWidth = 800;
 	int      mainHeight = 600;
+
+	int player_frame = 0;
+	int enemy_frame = 0;
 
 
 	HBITMAP BMPlayer = nullptr;
