@@ -8,15 +8,12 @@
 
 #define ID_TIMER_ENEMY 1
 #define ID_TIMER_BULLET 2
-
 #define BULLET_SPEED 15
 
 std::wstring const invaders::s_class_name{ L"Space Invaders" };
 
-INT_PTR CALLBACK About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam);
-bool SaveHBITMAPToFile(HBITMAP hBitmap, const std::wstring& filePath);
+#define CONFIG_FILE L"space_invaders.ini"
 
-#define CONFIG_FILE L"D:\\config.ini"
 void EnsureConfigExists()
 {
     FILE* file;
@@ -72,6 +69,7 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
 
     case WM_DESTROY:
         if (window == m_main)
+            SaveConfig();
             PostQuitMessage(EXIT_SUCCESS);
         return 0;
 
@@ -112,7 +110,6 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
 
     case WM_CTLCOLORSTATIC:
     {
-
         HWND hwndControl = (HWND)lparam;
         HBRUSH hBrush = (HBRUSH)GetWindowLongPtr(hwndControl, GWLP_USERDATA);
 
@@ -122,115 +119,11 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
         }
         break;
     }
-    case WM_COMMAND:
-    {
-        int wmId = LOWORD(wparam);
-        HMENU menu = GetMenu(window);
-        switch (wmId)
-        {
-        case ID_GAME_NEWGAME:
-            StartNewGame();
-            break;
-     
-        case ID_OPTIONS_SMALL:
-            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_CHECKED);
-            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_UNCHECKED);
-            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_UNCHECKED);
-            mainWidth = 600;
-            mainHeight = 450;
-            StartNewGame();
-            break;
-        case ID_OPTIONS_MEDIUM:
-            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_UNCHECKED);
-            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_CHECKED);
-            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_UNCHECKED);
-            mainWidth = 800;
-            mainHeight = 600;
-            StartNewGame();
-            break;
-        case ID_OPTIONS_LARGE:
-            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_UNCHECKED);
-            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_UNCHECKED);
-            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_CHECKED);
-            mainWidth = 1200;
-            mainHeight = 900;
-            StartNewGame();
-            break;
-        case ID_BACKGROUND_SOLIDCOLOR:
-            background = 0;
-            CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_UNCHECKED);
-            CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_CHECKED);
-            CHOOSECOLOR cc;
-            static COLORREF acrCustClr[16];
-            ZeroMemory(&cc, sizeof(cc));
-            cc.lStructSize = sizeof(cc);
-            cc.hwndOwner = window;
-            cc.lpCustColors = (LPDWORD)acrCustClr;
-            cc.Flags = CC_FULLOPEN | CC_RGBINIT;
 
-            if (ChooseColor(&cc) == TRUE)
-            {
-                backgroundColor = cc.rgbResult;
-                InvalidateRect(window, NULL, TRUE);
-            }
-            backgroundImage = NULL;
-            break;
-        case ID_BACKGROUND_IMAGE:
-            background = 1;
-            CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_CHECKED);
-            CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_UNCHECKED);
-            OPENFILENAME ofn;
-            wchar_t szFile[260];
-            ZeroMemory(&ofn, sizeof(ofn));
-            ofn.lStructSize = sizeof(ofn);
-            ofn.hwndOwner = window;
-            ofn.lpstrFile = szFile;
-            ofn.nMaxFile = sizeof(szFile);
-            ofn.lpstrFilter = L"Image Files\0*.BMP\0All Files\0*.*\0";
-            ofn.nFilterIndex = 1;
-            ofn.lpstrFile[0] = '\0';
-            ofn.nMaxFile = sizeof(szFile);
-            ofn.lpstrFileTitle = NULL;
-            ofn.nMaxFileTitle = 0;
-            ofn.lpstrInitialDir = NULL;
-            ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
-            if (GetOpenFileName(&ofn) == TRUE)
-            {
-                wcscpy_s(imageFilePath, ARRAYSIZE(imageFilePath), ofn.lpstrFile);
-                backgroundImage = (HBITMAP)LoadImageW(NULL, imageFilePath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
-                backgroundColor = RGB(255, 255, 255);
-                InvalidateRect(window, NULL, TRUE);
-            }
-            break;
-        case ID_BACKGROUND_CENTER:
-            backgroundmode = 0;
-            UpdateMenuChecks_BG(menu, ID_BACKGROUND_CENTER);
-            InvalidateRect(window, NULL, TRUE);
-            break;
-        case ID_BACKGROUND_FILL:
-            backgroundmode = 1;
-            UpdateMenuChecks_BG(menu, ID_BACKGROUND_FILL);
-            InvalidateRect(window, NULL, TRUE);
-            break;
-        case ID_BACKGROUND_TILE:
-            backgroundmode = 2;
-            UpdateMenuChecks_BG(menu, ID_BACKGROUND_TILE);
-            InvalidateRect(window, NULL, TRUE);
-            break;
-        case ID_BACKGROUND_FIT:
-            backgroundmode = 3;
-            UpdateMenuChecks_BG(menu, ID_BACKGROUND_FIT);
-            InvalidateRect(window, NULL, TRUE);
-            break;
-        }
-    
-    }
     case WM_PAINT:
     {
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(window, &ps);
-
-
         if (backgroundColor != RGB(255, 255, 255))
         {
             HBRUSH hBrush = CreateSolidBrush(backgroundColor);
@@ -285,12 +178,12 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
                 );
                 int newWidth = (int)(bitmap.bmWidth * ratio);
                 int newHeight = (int)(bitmap.bmHeight * ratio);
-                int xPos = (ps.rcPaint.right - newWidth) / 2;
-                int yPos = (ps.rcPaint.bottom - newHeight) / 2;
+                int x_pos = (ps.rcPaint.right - newWidth) / 2;
+                int y_pos = (ps.rcPaint.bottom - newHeight) / 2;
 
                 StretchBlt(
                     hdc,
-                    xPos, yPos,
+                    x_pos, y_pos,
                     newWidth, newHeight,
                     hdcMem,
                     0, 0,
@@ -305,7 +198,8 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
 
 
         HFONT hFont = CreateFontW(
-            25, 0, 0, 0, FW_NORMAL,
+            25, 0, 0, 0, 
+            FW_NORMAL,
             FALSE, FALSE, FALSE,
             DEFAULT_CHARSET,
             OUT_DEFAULT_PRECIS,
@@ -336,12 +230,124 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
         SelectObject(hdc, oldFont);
         DeleteObject(hFont);
 
-
         RenderSprites(hdc);
 
         EndPaint(window, &ps);
-        return 0;
+        break;
     }
+
+    case WM_COMMAND:
+    {
+        int wmId = LOWORD(wparam);
+        HMENU menu = GetMenu(window);
+        switch (wmId)
+        {
+        case ID_GAME_NEWGAME:
+            StartNewGame();
+            break;
+     
+        case ID_OPTIONS_SMALL:
+            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_CHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_UNCHECKED);
+            mainWidth = 600;
+            mainHeight = 450;
+            StartNewGame();
+            SaveConfig();
+            break;
+        case ID_OPTIONS_MEDIUM:
+            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_CHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_UNCHECKED);
+            mainWidth = 800;
+            mainHeight = 600;
+            StartNewGame();
+            SaveConfig();
+            break;
+        case ID_OPTIONS_LARGE:
+            CheckMenuItem(menu, ID_OPTIONS_SMALL, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_MEDIUM, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_OPTIONS_LARGE, MF_BYCOMMAND | MF_CHECKED);
+            mainWidth = 1200;
+            mainHeight = 900;
+            StartNewGame();
+            SaveConfig();
+            break;
+        case ID_BACKGROUND_SOLIDCOLOR:
+            
+            CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_UNCHECKED);
+            CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_CHECKED);
+            CHOOSECOLOR cc;
+            static COLORREF acrCustClr[16];
+            ZeroMemory(&cc, sizeof(cc));
+            cc.lStructSize = sizeof(cc);
+            cc.hwndOwner = window;
+            cc.lpCustColors = (LPDWORD)acrCustClr;
+            cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+            if (ChooseColor(&cc) == TRUE)
+            {
+                backgroundColor = cc.rgbResult;
+                InvalidateRect(window, NULL, TRUE);
+            }
+            backgroundImage = NULL;
+            SaveConfig();
+            break;
+        case ID_BACKGROUND_IMAGE:
+            
+            CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_CHECKED);
+            CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_UNCHECKED);
+            OPENFILENAME ofn;
+            wchar_t szFile[260];
+            ZeroMemory(&ofn, sizeof(ofn));
+            ofn.lStructSize = sizeof(ofn);
+            ofn.hwndOwner = window;
+            ofn.lpstrFile = szFile;
+            ofn.nMaxFile = sizeof(szFile);
+            ofn.lpstrFilter = L"Image Files\0*.BMP\0All Files\0*.*\0";
+            ofn.nFilterIndex = 1;
+            ofn.lpstrFile[0] = '\0';
+            ofn.nMaxFile = sizeof(szFile);
+            ofn.lpstrFileTitle = NULL;
+            ofn.nMaxFileTitle = 0;
+            ofn.lpstrInitialDir = NULL;
+            ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
+            if (GetOpenFileName(&ofn) == TRUE)
+            {
+                wcscpy_s(imageFilePath, ARRAYSIZE(imageFilePath), ofn.lpstrFile);
+                backgroundImage = (HBITMAP)LoadImageW(NULL, imageFilePath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+                backgroundColor = RGB(255, 255, 255);
+                InvalidateRect(window, NULL, TRUE);
+            }
+            SaveConfig();
+            break;
+        case ID_BACKGROUND_CENTER:
+            backgroundmode = 0;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_CENTER);
+            InvalidateRect(window, NULL, TRUE);
+            SaveConfig();
+            break;
+        case ID_BACKGROUND_FILL:
+            backgroundmode = 1;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_FILL);
+            InvalidateRect(window, NULL, TRUE);
+            SaveConfig();
+            break;
+        case ID_BACKGROUND_TILE:
+            backgroundmode = 2;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_TILE);
+            InvalidateRect(window, NULL, TRUE);
+            SaveConfig();
+            break;
+        case ID_BACKGROUND_FIT:
+            backgroundmode = 3;
+            UpdateMenuChecks_BG(menu, ID_BACKGROUND_FIT);
+            InvalidateRect(window, NULL, TRUE);
+            SaveConfig();
+            break;
+        }
+    
+    }
+    
 
 
     }
@@ -352,14 +358,26 @@ void invaders::StartNewGame()
 {
 
     score = 0;
-    enemies.clear();
-    create_enemy();
-    create_player();
+    
     int screen_width = GetSystemMetrics(SM_CXSCREEN);
     int screen_height = GetSystemMetrics(SM_CYSCREEN);
     int pos_x = (screen_width - mainWidth) / 2;
     int pos_y = (screen_height - mainHeight) / 2;
     MoveWindow(m_main, pos_x, pos_y, mainWidth, mainHeight, TRUE);
+    HMENU menu = GetMenu(m_main);
+    UpdateMenuChecks_BG(menu, backgroundmode);
+
+    if (background == 0) {
+        CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_CHECKED);
+        CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_UNCHECKED);
+    }
+    else {
+        CheckMenuItem(menu, ID_BACKGROUND_SOLIDCOLOR, MF_BYCOMMAND | MF_UNCHECKED);
+        CheckMenuItem(menu, ID_BACKGROUND_IMAGE, MF_BYCOMMAND | MF_CHECKED);
+    }
+    enemies.clear();
+    create_enemy();
+    create_player();
     InvalidateRect(m_main, NULL, TRUE);
 }
 
@@ -485,23 +503,25 @@ HWND invaders::create_window()
 
 void invaders::create_player()
 {
-    player_x = 375; 
+    RECT clientRect;
+    GetClientRect(m_main, &clientRect);
+
+  
+    player_x = (clientRect.right - clientRect.left - 50) / 2; 
+    int player_y = (clientRect.bottom - clientRect.top - 50) * 0.9;
 
     h_player = CreateWindowExW(
         0,
         L"STATIC",
         nullptr,
         WS_CHILD | WS_VISIBLE | SS_BITMAP,
-        player_x, 450,
+        player_x, player_y,
         50, 50,
         m_main,
         nullptr,
         m_instance,
         NULL
-    );
-    //SetWindowLongPtr(h_player, GWLP_USERDATA, (LONG_PTR)CreateSolidBrush(RGB(255, 0, 0)));
-
-   
+    );   
 }
 
 void invaders::create_enemy()
@@ -512,12 +532,24 @@ void invaders::create_enemy()
     int rows = 3;
     int columns = 7;
 
+    RECT clientRect;
+    GetClientRect(m_main, &clientRect);
+
+    int total_enemy_width = columns * enemy_width + (columns - 1) * 10; 
+    int total_enemy_height = rows * enemy_height + (rows - 1) * 10; 
+
+
+    int start_y = (clientRect.bottom - clientRect.top - total_enemy_height) * 0.2;
+
+
+    enemy_x = (clientRect.right - clientRect.left - total_enemy_width) / 2;
+
     for (int i = 0; i < rows; i++)
     {
         for (int j = 0; j < columns; j++)
         {
-            int pos_x = j * (enemy_width + 10) + 225 - 30;
-            int pos_y = i * (enemy_height + 10) + 75;
+            int pos_x = enemy_x + j * (enemy_width + 10);  
+            int pos_y = start_y + i * (enemy_height + 10); 
 
             HWND h_enemy_local = CreateWindowExW(
                 0,
@@ -539,33 +571,35 @@ void invaders::create_enemy()
             enemies.push_back(new_enemy);
         }
     }
-
+    enemy_x = mainWidth / 2;
     
     for (int i = 0; i < (int)enemies.size(); i++)
     {
         SetWindowPos(enemies[i].hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
     }
 
-    SetTimer(m_main, ID_TIMER_ENEMY, 60, nullptr);
+    SetTimer(m_main, ID_TIMER_ENEMY, 50, nullptr);
 }
 
 void invaders::move_enemy()
 {
-   
-    static int offset = 0;
-    static int direction = 1;
     const int step = 2;
-    const int maxOffset = 25;
-    offset += direction * step;
-    if (offset >= maxOffset)
+
+    RECT rc;
+    GetWindowRect(m_main, &rc); 
+    int windowWidth = rc.right - rc.left;  
+    int windowCenterX = rc.left + windowWidth / 2;
+  
+    enemy_x += enemy_direction * step;
+    if (enemy_x >= windowCenterX+25)
     {
-        offset = maxOffset;
-        direction = -1;
+        enemy_x = windowCenterX + 25;
+        enemy_direction = -1;
     }
-    else if (offset <= -maxOffset)
+    else if (enemy_x <= windowCenterX -25)
     {
-        offset = -maxOffset;
-        direction = 1;
+        enemy_x = windowCenterX - 25;
+        enemy_direction = 1;
     }
     for (auto& e : enemies)
     {
@@ -574,7 +608,7 @@ void invaders::move_enemy()
         MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
         int width = rc.right - rc.left;
         int height = rc.bottom - rc.top;
-        int new_x = e.x + offset;
+        int new_x = e.x + enemy_x - windowCenterX;
         MoveWindow(e.hwnd, new_x, rc.top, width, height, TRUE);
     }
     enemy_frame = (enemy_frame + 1) %4;
@@ -586,7 +620,12 @@ void invaders::move_player(int direction)
     GetWindowRect(h_player, &rc);
     MapWindowPoints(HWND_DESKTOP, m_main, (LPPOINT)&rc, 2);
 
+    RECT rc_m;
+    GetWindowRect(m_main, &rc_m);
+
     int new_x = rc.left + (direction * 10);
+
+
     
     if (new_x >= 10 && new_x <= 730) {
         MoveWindow(h_player, new_x, rc.top, 50, 50, TRUE);
@@ -655,6 +694,7 @@ void invaders::move_bullet()
                     DestroyWindow(enemyIt->hwnd);
                     enemyIt = enemies.erase(enemyIt);
                     score++;
+                    SaveScore();
 
                     bulletDestroyed = true;
                     break;
@@ -664,15 +704,15 @@ void invaders::move_bullet()
                     ++enemyIt;
                 }
             }
-            // If bullet was destroyed during collision, skip increment here
+            
             if (!bulletDestroyed)
             {
-                ++bulletIt;
+                bulletIt++;
             }
         }
         else
         {
-            // bullet went off the top, remove it
+           
             DestroyWindow(bullet);
             bulletIt = bullets.erase(bulletIt);
         }
@@ -685,6 +725,17 @@ invaders::invaders(HINSTANCE instance)
 {
     register_class();
     DWORD main_style = WS_OVERLAPPED | WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX;
+
+    LoadConfig();
+
+    mainWidth = config.width;
+    mainHeight = config.height;
+    background = config.background;
+    backgroundmode = config.backgroundMode;
+    backgroundColor = config.bgColor;
+    wcscpy_s(imageFilePath, config.bgImagePath);
+
+    
     m_main = create_window();
 
     BMPlayer = (HBITMAP)LoadImageW(
@@ -705,8 +756,8 @@ invaders::invaders(HINSTANCE instance)
     create_player();
     create_enemy();
 
-    // Start bullet timer
-    SetTimer(m_main, ID_TIMER_BULLET, 50, NULL);
+    
+    SetTimer(m_main, ID_TIMER_BULLET, 50, nullptr);
 }
 
 
@@ -724,11 +775,71 @@ int invaders::run(int show_command)
         if (!TranslateAcceleratorW(
             msg.hwnd, shortcuts, &msg))
         {
-
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
     return EXIT_SUCCESS;
+}
+
+
+void invaders::LoadConfig() {
+   
+    config.width = 800;
+    config.height = 600;
+    config.background = 0;
+    config.backgroundMode = 0;
+    config.bgColor = RGB(255, 255, 255);
+    config.highScore = 0;
+    wcscpy_s(config.bgImagePath, L"");
+
+   
+    config.width = GetPrivateProfileInt(L"Settings", L"Width", 800, CONFIG_FILE);
+    config.height = GetPrivateProfileInt(L"Settings", L"Height", 600, CONFIG_FILE);
+    config.background = GetPrivateProfileInt(L"Settings", L"BackgroundType", 0, CONFIG_FILE);
+    config.backgroundMode = GetPrivateProfileInt(L"Settings", L"BackgroundMode", 0, CONFIG_FILE);
+
+
+    int r = GetPrivateProfileInt(L"Settings", L"BgColorR", 255, CONFIG_FILE);
+    int g = GetPrivateProfileInt(L"Settings", L"BgColorG", 255, CONFIG_FILE);
+    int b = GetPrivateProfileInt(L"Settings", L"BgColorB", 255, CONFIG_FILE);
+    config.bgColor = RGB(r, g, b);
+
+
+    GetPrivateProfileString(L"Settings", L"BgImagePath", L"",
+        config.bgImagePath, MAX_PATH, CONFIG_FILE);
+
+
+    config.highScore = GetPrivateProfileInt(L"Scores", L"HighScore", 0, CONFIG_FILE);
+
+
+    if (config.background == 1 && wcslen(config.bgImagePath) > 0) {
+        backgroundImage = (HBITMAP)LoadImageW(NULL, config.bgImagePath,
+            IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+    }
+}
+
+void invaders::SaveConfig() {
+
+    WritePrivateProfileString(L"Settings", L"Width", std::to_wstring(mainWidth).c_str(), CONFIG_FILE);
+    WritePrivateProfileString(L"Settings", L"Height", std::to_wstring(mainHeight).c_str(), CONFIG_FILE);
+    WritePrivateProfileString(L"Settings", L"BackgroundType", std::to_wstring(background).c_str(), CONFIG_FILE);
+    WritePrivateProfileString(L"Settings", L"BackgroundMode", std::to_wstring(backgroundmode).c_str(), CONFIG_FILE);
+
+ 
+    WritePrivateProfileString(L"Settings", L"BgColorR", std::to_wstring(GetRValue(backgroundColor)).c_str(), CONFIG_FILE);
+    WritePrivateProfileString(L"Settings", L"BgColorG", std::to_wstring(GetGValue(backgroundColor)).c_str(), CONFIG_FILE);
+    WritePrivateProfileString(L"Settings", L"BgColorB", std::to_wstring(GetBValue(backgroundColor)).c_str(), CONFIG_FILE);
+
+
+    WritePrivateProfileString(L"Settings", L"BgImagePath", imageFilePath, CONFIG_FILE);
+}
+
+void invaders::SaveScore() {
+ 
+    if (score > config.highScore) {
+        WritePrivateProfileString(L"Scores", L"HighScore", std::to_wstring(score).c_str(), CONFIG_FILE);
+        config.highScore = score;
+    }
 }
 

@@ -137,9 +137,6 @@
     <ClInclude Include="Space_invaders.h" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="..\..\..\..\..\..\..\Downloads\Task2_EN\InvaderSprite.bmp" />
-    <Image Include="..\..\..\..\..\..\..\Downloads\Task2_EN\ShipSprite.bmp" />
-    <Image Include="bitmap2.bmp" />
     <Image Include="InvaderSprite.bmp" />
     <Image Include="ShipSprite.bmp" />
   </ItemGroup>

@@ -27,21 +27,19 @@ private:
 	int player_x;
 	int enemy_x;
 	int enemy_direction = 1;
+
 	int score = 0;
-	int sizemode;
-	int main_win_pos_x;
-	int main_win_pos_y;
+
 	wchar_t imageFilePath[MAX_PATH];
 	COLORREF backgroundColor = RGB(255, 255, 255);
 	HBITMAP  backgroundImage = nullptr;
-	int      backgroundmode = 0;
+	int backgroundmode = 0;
 	int background = 0;
-	int      mainWidth = 800;
-	int      mainHeight = 600;
+	int mainWidth = 800;
+	int mainHeight = 600;
 
 	int player_frame = 0;
 	int enemy_frame = 0;
-
 
 	HBITMAP BMPlayer = nullptr;
 	HBITMAP BMPEnemy = nullptr;
@@ -51,6 +49,16 @@ private:
 		HWND hwnd;
 		int x;
 		int y;
+	};
+
+	struct GameConfig {
+		int width = 800;
+		int height = 600;
+		int background = 0; // 0=solid, 1=image
+		int backgroundMode = 0; // 0=center, 1=fill, 2=tile, 3=fit
+		COLORREF bgColor = RGB(255, 255, 255);
+		wchar_t bgImagePath[MAX_PATH] = { 0 };
+		int highScore = 0;
 	};
 
 	std::vector<enemy> enemies;
@@ -68,7 +76,10 @@ private:
 	void shoot_bullet();
 	void move_bullet();
 
-	
+	GameConfig config;
+	void LoadConfig();
+	void SaveConfig();
+	void SaveScore();
 
 public:
 	invaders(HINSTANCE instance);

@@ -34,16 +34,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="..\..\..\..\..\..\..\Downloads\Task2_EN\InvaderSprite.bmp">
-      <Filter>Resource Files</Filter>
-    </Image>
-    <Image Include="..\..\..\..\..\..\..\Downloads\Task2_EN\ShipSprite.bmp">
-      <Filter>Resource Files</Filter>
-    </Image>
     <Image Include="InvaderSprite.bmp">
-      <Filter>Resource Files</Filter>
-    </Image>
-    <Image Include="bitmap2.bmp">
       <Filter>Resource Files</Filter>
     </Image>
     <Image Include="ShipSprite.bmp">
