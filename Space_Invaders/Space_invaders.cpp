@@ -14,12 +14,6 @@ std::wstring const invaders::s_class_name{ L"Space Invaders" };
 
 #define CONFIG_FILE L"space_invaders.ini"
 
-void EnsureConfigExists()
-{
-    FILE* file;
-    _wfopen_s(&file, CONFIG_FILE, L"a+");
-    if (file) fclose(file);
-}
 
 bool invaders::register_class()
 {
@@ -228,6 +222,7 @@ LRESULT invaders::window_proc(HWND window, UINT message, WPARAM wparam, LPARAM l
         );
 
         SelectObject(hdc, oldFont);
+
         DeleteObject(hFont);
 
         RenderSprites(hdc);
